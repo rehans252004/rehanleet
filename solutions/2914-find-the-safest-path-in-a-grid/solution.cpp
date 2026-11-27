@@ -1,6 +1,5 @@
 #include <vector>
 #include <queue>
-#include <tuple>
 #include <algorithm>
 
 using namespace std;
@@ -13,7 +12,7 @@ public:
             return 0;
         }
 
-        // Step 1: Multi-source BFS from all thieves to compute Manhattan distances
+        // Step 1: Multi-source BFS from all thieves
         vector<vector<int>> dist(n, vector<int>(n, -1));
         queue<pair<int, int>> q;
 
@@ -41,29 +40,53 @@ public:
             }
         }
 
-        // Step 2: Modified Dijkstra (Max-Heap) to maximize the minimum safeness factor
-        priority_queue<tuple<int, int, int>> pq;
-        pq.push({dist[0][0], 0, 0});
-        dist[0][0] = -1; // Mark (0, 0) as visited
-
-        while (!pq.empty()) {
-            auto [safe, r, c] = pq.top();
-            pq.pop();
-
-            if (r == n - 1 && c == n - 1) {
-                return safe;
+        // Helper: check if a path exists using only cells with dist >= minSafe
+        auto canReach = [&](int minSafe) -> bool {
+            if (dist[0][0] < minSafe || dist[n - 1][n - 1] < minSafe) {
+                return false;
             }
 
-            for (const auto& d : dirs) {
-                int nr = r + d[0];
-                int nc = c + d[1];
-                if (nr >= 0 && nr < n && nc >= 0 && nc < n && dist[nr][nc] != -1) {
-                    pq.push({min(safe, dist[nr][nc]), nr, nc});
-                    dist[nr][nc] = -1; // Mark visited upon pushing to avoid duplicate work
+            vector<vector<bool>> vis(n, vector<bool>(n, false));
+            queue<pair<int, int>> bfs;
+            bfs.push({0, 0});
+            vis[0][0] = true;
+
+            while (!bfs.empty()) {
+                auto [r, c] = bfs.front();
+                bfs.pop();
+
+                if (r == n - 1 && c == n - 1) {
+                    return true;
                 }
+
+                for (const auto& d : dirs) {
+                    int nr = r + d[0];
+                    int nc = c + d[1];
+                    if (nr >= 0 && nr < n && nc >= 0 && nc < n &&
+                        !vis[nr][nc] && dist[nr][nc] >= minSafe) {
+                        vis[nr][nc] = true;
+                        bfs.push({nr, nc});
+                    }
+                }
+            }
+            return false;
+        };
+
+        // Step 2: Binary search on the maximum achievable safeness factor
+        int low = 0;
+        int high = min(dist[0][0], dist[n - 1][n - 1]);
+        int ans = 0;
+
+        while (low <= high) {
+            int mid = low + (high - low) / 2;
+            if (canReach(mid)) {
+                ans = mid;
+                low = mid + 1;
+            } else {
+                high = mid - 1;
             }
         }
 
-        return 0;
+        return ans;
     }
 };
